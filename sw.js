@@ -1,6 +1,6 @@
 /* RSVP読書 — オフライン用 Service Worker */
 
-const CACHE = "rsvp-static-v7";
+const CACHE = "rsvp-static-v11";
 const CMAP_MANIFEST = "./vendor/cmaps/manifest.json";
 
 const ASSETS = [

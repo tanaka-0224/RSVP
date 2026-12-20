@@ -50,7 +50,8 @@ const els = {
   importName: /** @type {HTMLInputElement} */ ($("import-name")),
   btnSaveImport: $("btn-save-import"),
   readerTitle: $("reader-title"),
-  rsvpWord: $("rsvp-word"),
+  rsvpReel: $("rsvp-reel"),
+  rsvpTrack: $("rsvp-track"),
   readerMeta: $("reader-meta"),
   rsvpStage: $("rsvp-stage"),
   textStage: $("text-stage"),
@@ -100,10 +101,11 @@ let textUnitElements = [];
 /** @type {HTMLButtonElement|null} */
 let currentTextElement = null;
 let renderedTextBookId = null;
+let renderedRsvpSentenceStart = -1;
 
 const player = new RsvpPlayer({
   onTick(index, unit) {
-    renderRsvpUnit(unit);
+    renderRsvpUnit(index, unit);
     updateWordButton();
     renderMeta(index);
     if (mode === "text" || showTextAlongsideRsvp) renderTextMode();
@@ -295,8 +297,9 @@ async function openBook(id) {
   els.speedRange.value = String(book.cpm || 400);
   updateSpeedLabel(book.cpm || 400);
 
-  player.load(book.units, book.position || 0, book.cpm || 400);
+  renderedRsvpSentenceStart = -1;
   showView("reader");
+  player.load(book.units, book.position || 0, book.cpm || 400);
 }
 
 function applyModeUi() {
@@ -322,9 +325,42 @@ function applyModeUi() {
   }
 }
 
-function renderRsvpUnit(unit) {
-  els.rsvpWord.textContent = unit || "—";
-  els.rsvpWord.classList.toggle("is-punct", /^[。．！？!?、，,…]+$/.test(unit));
+function renderRsvpUnit(index, unit) {
+  if (!currentBook) return;
+  const units = currentBook.units;
+  let start = index;
+  while (start > 0 && !/[。．！？!?…]$/.test(units[start - 1])) start -= 1;
+  let end = index;
+  while (end < units.length - 1 && !/[。．！？!?…]$/.test(units[end])) end += 1;
+
+  if (start !== renderedRsvpSentenceStart) {
+    const fragment = document.createDocumentFragment();
+    for (let i = start; i <= end; i += 1) {
+      const span = document.createElement("span");
+      span.className = "rsvp-word";
+      if (/^https?:\/\//i.test(units[i])) span.classList.add("is-url");
+      span.dataset.index = String(i);
+      span.textContent = units[i];
+      fragment.append(span);
+    }
+    els.rsvpTrack.replaceChildren(fragment);
+    renderedRsvpSentenceStart = start;
+  }
+
+  let activeItem = null;
+  for (const item of els.rsvpTrack.children) {
+    const active = Number(item.dataset.index) === index;
+    item.classList.toggle("is-current", active);
+    item.classList.toggle("is-punct", /^[。．！？!?、，,…]+$/.test(item.textContent || ""));
+    if (active) {
+      item.setAttribute("aria-live", "polite");
+      activeItem = item;
+    } else item.removeAttribute("aria-live");
+  }
+  if (activeItem) {
+    const offset = els.rsvpReel.clientWidth / 2 - activeItem.offsetLeft - activeItem.offsetWidth / 2;
+    els.rsvpTrack.style.transform = `translateX(${offset}px)`;
+  }
 }
 
 /**

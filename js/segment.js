@@ -77,6 +77,13 @@ export function segmentForRsvp(text) {
  * @param {number} start
  */
 function takeChunk(text, start) {
+  // URLは途中で分割せず、一つのRSVP単位として扱う。
+  const urlMatch = text.slice(start).match(/^https?:\/\/[^\s。、．！？]+/i);
+  if (urlMatch) {
+    const url = urlMatch[0].replace(/[。、！？.,;:]+$/, "");
+    return { unit: url, next: start + url.length };
+  }
+
   const kind0 = charKind(text[start]);
 
   // 英数字ブロック
